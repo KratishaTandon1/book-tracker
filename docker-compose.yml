@@ -1,0 +1,51 @@
+# docker-compose.yml
+services:
+  # 1. PostgreSQL Database Service
+  db:
+    image: postgres:15-alpine
+    container_name: book_tracker_db
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: bookdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # 2. NestJS Backend API Service
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: book_tracker_api
+    ports:
+      - "3001:3000" # Expose API on host port 3001
+    environment:
+      # These must match the 'db' service credentials
+      DB_HOST: db # Use the service name 'db' as the hostname
+      DB_USER: user
+      DB_PASSWORD: password
+      DB_NAME: bookdb
+    depends_on:
+      - db # Wait for the db to be ready before starting
+    restart: unless-stopped
+
+  # 3. Next.js Frontend Client Service
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        # Pass the public URL for the API to the Next.js build
+        NEXT_PUBLIC_API_URL: http://localhost:3001
+    container_name: book_tracker_client
+    ports:
+      - "3000:3000" # Expose Next.js app on host port 3000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

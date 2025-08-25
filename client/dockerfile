@@ -1,0 +1,27 @@
+# client/Dockerfile
+
+# --- 1. Build Stage ---
+FROM node:18-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+
+# This allows us to pass the API URL during the build process
+ARG NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+
+RUN npm run build
+
+# --- 2. Production Stage ---
+FROM node:18-alpine
+WORKDIR /app
+
+# Copy only the necessary files for running the Next.js app from the builder stage
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+
+# Command to start the Next.js server
+CMD ["npm", "start"]
